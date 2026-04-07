@@ -70,14 +70,14 @@ packages/db/       # Prisma schema, client, seed
 packages/types/    # Shared types
 challenges/        # Challenge templates mounted into sandboxes
 docker/            # Sandbox image Dockerfile
-docker-compose.yml # Local PostgreSQL
+docker-compose.yml # Using the Local PostgreSQL
 ```
 
 ---
 
 ## Prerequisites
 
-- Node.js compatible with the repo (pnpm 9)
+- Node.js compatible with the repo (pnpm 9) 
 - Docker (for Postgres via Compose; **and** for candidate sandboxes if you want a full terminal experience)
 - Firebase project (web app + service account for the server)
 - OpenRouter API key (for the in-app assistant)
