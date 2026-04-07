@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(cuid())
+  firebaseUid String    @unique
+  email       String    @unique
+  role        String    @default("candidate")
+  createdAt   DateTime  @default(now())
+  sessions    Session[]
+}
+
+model Challenge {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  starterCode String
+  language    String    @default("javascript")
+  createdAt   DateTime  @default(now())
+  sessions    Session[]
+}
+
+model Session {
+  id          String         @id @default(cuid())
+  userId      String
+  challengeId String
+  containerId String?
+  startTime   DateTime       @default(now())
+  endTime     DateTime?
+  user        User           @relation(fields: [userId], references: [id])
+  challenge   Challenge      @relation(fields: [challengeId], references: [id])
+  prompts     PromptLog[]
+  snapshots   CodeSnapshot[]
+  commands    CommandLog[]
+}
+
+model PromptLog {
+  id        String   @id @default(cuid())
+  sessionId String
+  prompt    String
+  response  String
+  timestamp DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id])
+}
+
+model CodeSnapshot {
+  id        String   @id @default(cuid())
+  sessionId String
+  code      String
+  filename  String   @default("index.js")
+  timestamp DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id])
+}
+
+model CommandLog {
+  id        String   @id @default(cuid())
+  sessionId String
+  command   String
+  output    String
+  exitCode  Int      @default(0)
+  timestamp DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id])
+}

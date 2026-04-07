@@ -1,0 +1,15 @@
+{
+  "name": "ai-skill-assessment",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @ai-assess/web dev",
+    "dev:server": "pnpm --filter @ai-assess/server dev",
+    "dev": "pnpm run dev:server & pnpm run dev:web",
+    "build": "pnpm --filter @ai-assess/db generate && pnpm --filter @ai-assess/server build && pnpm --filter @ai-assess/web build",
+    "db:generate": "pnpm --filter @ai-assess/db generate",
+    "db:push": "pnpm --filter @ai-assess/db push",
+    "db:seed": "pnpm --filter @ai-assess/db seed",
+    "db:migrate": "pnpm --filter @ai-assess/db migrate"
+  },
+  "packageManager": "pnpm@9.0.0"
+}
