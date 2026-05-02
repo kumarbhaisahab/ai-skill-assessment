@@ -1,4 +1,16 @@
 import { getIdToken } from "./firebase";
+import type {
+  ChallengeInfo,
+  ChallengeSuggestionInfo,
+  EvaluateSubmissionResponse,
+  LeaderboardEntry,
+  ModelOption,
+  ProfileSummary,
+  SessionInfo,
+  SubmissionInfo,
+  UserInfo,
+  WorkspaceFile,
+} from "@ai-assess/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
@@ -26,26 +38,41 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  getMe: () => request<{ data: unknown }>("/auth/me"),
+  getMe: () => request<{ data: UserInfo }>("/auth/me"),
 
-  getChallenges: () => request<{ data: unknown[] }>("/challenges"),
+  getChallenges: () => request<{ data: ChallengeInfo[] }>("/challenges"),
 
-  getChallenge: (id: string) => request<{ data: unknown }>(`/challenges/${id}`),
+  getChallenge: (id: string) => request<{ data: ChallengeInfo }>(`/challenges/${id}`),
 
-  startSession: (challengeId: string) =>
-    request<{ data: unknown }>("/session/start", {
+  startSession: (challengeId: string, selectedModel?: string) =>
+    request<{ data: SessionInfo }>("/session/start", {
       method: "POST",
-      body: JSON.stringify({ challengeId }),
+      body: JSON.stringify({ challengeId, selectedModel }),
     }),
 
-  getSession: (id: string) => request<{ data: unknown }>(`/session/${id}`),
+  updateSessionModel: (sessionId: string, selectedModel: string) =>
+    request<{ data: SessionInfo }>(`/session/${sessionId}/model`, {
+      method: "POST",
+      body: JSON.stringify({ selectedModel }),
+    }),
 
-  getSessions: () => request<{ data: unknown[] }>("/session"),
+  getSession: (id: string) => request<{ data: SessionInfo & { submissions?: SubmissionInfo[] } }>(`/session/${id}`),
 
-  executeCommand: (sessionId: string, command: string) =>
+  getWorkspaceFiles: (sessionId: string) =>
+    request<{ data: WorkspaceFile[] }>(`/session/${sessionId}/files`),
+
+  syncWorkspaceFiles: (sessionId: string, files: WorkspaceFile[]) =>
+    request<{ success: boolean }>(`/session/${sessionId}/files`, {
+      method: "PUT",
+      body: JSON.stringify({ files }),
+    }),
+
+  getSessions: () => request<{ data: SessionInfo[] }>("/session"),
+
+  executeCommand: (sessionId: string, command: string, workspaceFiles?: WorkspaceFile[]) =>
     request<{ data: { output: string; exitCode: number } }>(
       `/session/${sessionId}/execute`,
-      { method: "POST", body: JSON.stringify({ command }) }
+      { method: "POST", body: JSON.stringify({ command, workspaceFiles }) }
     ),
 
   saveSnapshot: (sessionId: string, code: string, filename: string) =>
@@ -54,15 +81,67 @@ export const api = {
       body: JSON.stringify({ code, filename }),
     }),
 
-  endSession: (sessionId: string) =>
-    request<{ data: unknown }>(`/session/${sessionId}/end`, {
+  evaluateSubmission: (sessionId: string, code: string, filename: string) =>
+    request<{ data: EvaluateSubmissionResponse }>(`/session/${sessionId}/evaluate`, {
       method: "POST",
+      body: JSON.stringify({ code, filename }),
+    }),
+
+  endSession: (sessionId: string) =>
+    request<{ data: SessionInfo }>(`/session/${sessionId}/end`, {
+      method: "POST",
+    }),
+
+  getModels: () => request<{ data: ModelOption[] }>("/config/models"),
+
+  getOpenRouterKeyStatus: () =>
+    request<{ data: {
+      label?: string;
+      limit?: number | null;
+      limit_remaining?: number | null;
+      usage?: number;
+      usage_daily?: number;
+      usage_weekly?: number;
+      usage_monthly?: number;
+      byok_usage?: number;
+      is_free_tier?: boolean;
+      include_byok_in_limit?: boolean;
+    } }>("/config/openrouter-key"),
+
+  getLeaderboard: () => request<{ data: LeaderboardEntry[] }>("/profile/leaderboard"),
+
+  getProfile: (username: string) =>
+    request<{ data: ProfileSummary }>(`/profile/${username}`),
+
+  submitSuggestion: (payload: {
+    title: string;
+    description: string;
+    sampleInput?: string;
+    sampleOutput?: string;
+    interviewContext?: string;
+    notes?: string;
+  }) =>
+    request<{ data: ChallengeSuggestionInfo }>("/suggestions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getSuggestions: () => request<{ data: ChallengeSuggestionInfo[] }>("/suggestions"),
+
+  reviewSuggestion: (
+    suggestionId: string,
+    payload: { status: "approved" | "rejected"; reviewerNotes?: string; createChallenge?: boolean }
+  ) =>
+    request<{ data: ChallengeSuggestionInfo }>(`/suggestions/${suggestionId}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   async streamPrompt(
     sessionId: string,
     prompt: string,
     context: string | undefined,
+    model: string | undefined,
     onChunk: (text: string) => void
   ): Promise<string> {
     const token = await getIdToken();
@@ -72,7 +151,7 @@ export const api = {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ prompt, context }),
+      body: JSON.stringify({ prompt, context, model }),
     });
 
     if (!res.ok) throw new Error("LLM request failed");

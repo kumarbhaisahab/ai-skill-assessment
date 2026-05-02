@@ -56,15 +56,15 @@ export default function ChallengePage() {
 
   return (
     <div className="min-h-screen">
-      <nav className="border-b border-gray-800 bg-gray-900/50 backdrop-blur sticky top-0">
-        <div className="max-w-4xl mx-auto px-6 py-4">
+      <nav className="border-b border-white/10 bg-slate-950/45 backdrop-blur sticky top-0">
+        <div className="app-page app-page-inner py-4">
           <button onClick={() => router.push("/dashboard")} className="text-gray-400 hover:text-white text-sm">
             &larr; Back to Dashboard
           </button>
         </div>
       </nav>
 
-      <main className="max-w-4xl mx-auto px-6 py-10">
+      <main className="app-page app-page-inner py-10">
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-3">
             <h1 className="text-3xl font-bold text-white">{challenge.title}</h1>
@@ -79,7 +79,7 @@ export default function ChallengePage() {
 
         <div className="mb-8">
           <h2 className="text-lg font-semibold text-white mb-3">Starter Code</h2>
-          <pre className="bg-gray-900 border border-gray-800 rounded-xl p-6 text-sm text-gray-300 overflow-auto">
+          <pre className="app-panel rounded-xl p-6 text-sm text-gray-300 overflow-auto">
             <code>{challenge.starterCode}</code>
           </pre>
         </div>

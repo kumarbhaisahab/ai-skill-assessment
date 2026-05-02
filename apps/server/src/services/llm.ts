@@ -1,3 +1,4 @@
+import { DEFAULT_MODEL, isAllowedModel, MODEL_FALLBACK_ORDER } from "./models";
 const OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 interface LLMMessage {
@@ -11,19 +12,82 @@ export class LLMService {
 
   constructor() {
     this.apiKey = process.env.OPENROUTER_API_KEY || "";
-    this.model =
-      process.env.OPENROUTER_MODEL || "mistralai/mistral-7b-instruct";
+    this.model = process.env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  }
+
+  private async createStreamingResponse(
+    model: string,
+    messages: LLMMessage[]
+  ) {
+    const response = await fetch(OPENROUTER_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "AI Skill Assessment",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+      }),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`OpenRouter API error: ${response.status} - ${text}`);
+    }
+
+    return response;
+  }
+
+  private buildModelAttemptOrder(requestedModel?: string) {
+    const preferred = isAllowedModel(requestedModel) ? requestedModel : this.model;
+    return [preferred, ...MODEL_FALLBACK_ORDER].filter(
+      (candidate, index, array): candidate is string =>
+        Boolean(candidate) && array.indexOf(candidate) === index
+    );
+  }
+
+  private shouldFallback(error: unknown) {
+    if (!(error instanceof Error)) return false;
+    return (
+      error.message.includes("OpenRouter API error: 429") ||
+      error.message.includes("OpenRouter API error: 404")
+    );
   }
 
   async *streamResponse(
     prompt: string,
-    context?: string
+    context?: string,
+    model?: string
   ): AsyncGenerator<string> {
     const messages: LLMMessage[] = [
       {
         role: "system",
-        content:
-          "You are a helpful coding assistant. Help the user solve programming tasks. Be concise and provide working code.",
+        content: [
+          "You are a helpful coding assistant inside an interview workspace.",
+          "You can inspect project files from the context the user sends you.",
+          "Write the human-facing part of your reply like a teammate, not like a generic AI assistant.",
+          "Use short natural prose with plain sentences.",
+          "Do not use markdown bullets, numbered lists, bold markers, headings, or code fences in the human-facing explanation unless the user explicitly asks for them.",
+          "Do not paste full code into the human-facing explanation.",
+          "First explain the problem briefly, then say what you changed.",
+          "Do not enumerate file-by-file edits in the human-facing explanation.",
+          "When you want to change files or run terminal commands, append exactly one machine-readable action block at the end of your response.",
+          "Preferred format is a fenced JSON block like this:",
+          "```json\n{\"summary\":\"short summary\",\"edits\":[{\"filePath\":\"server.js\",\"content\":\"full new file contents\",\"explanation\":\"optional reason\"}],\"commands\":[{\"command\":\"npm test\",\"reason\":\"optional reason\"}]}\n```",
+          "XML is also accepted if you prefer:",
+          "<assistant_actions>{\"summary\":\"short summary\",\"edits\":[{\"filePath\":\"server.js\",\"content\":\"full new file contents\",\"explanation\":\"optional reason\"}],\"commands\":[{\"command\":\"npm test\",\"reason\":\"optional reason\"}]}</assistant_actions>",
+          "Rules:",
+          "- Always return valid JSON inside the machine-readable block.",
+          "- `edits` must contain the full replacement content for each file you want changed.",
+          "- `commands` should only include commands you truly need to run.",
+          "- If you do not need edits or commands, still include the block with empty arrays.",
+          "- Keep your normal explanation outside the machine-readable block.",
+          "- Keep the `summary` field plain and human, without markdown.",
+        ].join("\n"),
       },
     ];
 
@@ -35,25 +99,24 @@ export class LLMService {
     }
 
     messages.push({ role: "user", content: prompt });
+    let response: Response | null = null;
+    let lastError: unknown = null;
+    const attemptedModels = this.buildModelAttemptOrder(model);
 
-    const response = await fetch(OPENROUTER_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:3000",
-        "X-Title": "AI Skill Assessment",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        messages,
-        stream: true,
-      }),
-    });
+    for (const candidateModel of attemptedModels) {
+      try {
+        response = await this.createStreamingResponse(candidateModel, messages);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (!this.shouldFallback(error)) {
+          throw error;
+        }
+      }
+    }
 
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`OpenRouter API error: ${response.status} - ${text}`);
+    if (!response) {
+      throw lastError instanceof Error ? lastError : new Error("LLM request failed");
     }
 
     const reader = response.body?.getReader();
@@ -88,9 +151,9 @@ export class LLMService {
     }
   }
 
-  async getFullResponse(prompt: string, context?: string): Promise<string> {
+  async getFullResponse(prompt: string, context?: string, model?: string): Promise<string> {
     let full = "";
-    for await (const chunk of this.streamResponse(prompt, context)) {
+    for await (const chunk of this.streamResponse(prompt, context, model)) {
       full += chunk;
     }
     return full;

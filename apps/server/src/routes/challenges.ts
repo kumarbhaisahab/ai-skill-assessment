@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "@ai-assess/db";
 import { authMiddleware } from "../middleware/auth";
 
-const router = Router();
+const router: Router = Router();
 
 router.get("/", authMiddleware, async (_req, res) => {
   try {
@@ -18,8 +18,9 @@ router.get("/", authMiddleware, async (_req, res) => {
 
 router.get("/:id", authMiddleware, async (req, res) => {
   try {
+    const challengeId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const challenge = await prisma.challenge.findUnique({
-      where: { id: req.params.id },
+      where: { id: challengeId },
     });
     if (!challenge) {
       return res.status(404).json({ success: false, error: "Challenge not found" });

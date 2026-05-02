@@ -2,7 +2,6 @@
 
 import { useRef, useCallback } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
-import type { editor } from "monaco-editor";
 
 interface Props {
   code: string;
@@ -11,7 +10,7 @@ interface Props {
 }
 
 export default function CodeEditor({ code, language, onChange }: Props) {
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
   const handleMount: OnMount = useCallback((editor) => {
     editorRef.current = editor;

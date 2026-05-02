@@ -2,17 +2,20 @@ import { Router, Response } from "express";
 import { authMiddleware, AuthRequest } from "../middleware/auth";
 import { sessionService } from "../services/session";
 import { llmService } from "../services/llm";
-import { prisma } from "@ai-assess/db";
 
-const router = Router();
+const router: Router = Router();
 
 router.post("/start", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { challengeId } = req.body;
+    const { challengeId, selectedModel } = req.body;
     if (!challengeId) {
       return res.status(400).json({ success: false, error: "challengeId required" });
     }
-    const session = await sessionService.startSession(req.user!.id, challengeId);
+    const session = await sessionService.startSession(
+      req.user!.id,
+      challengeId,
+      selectedModel
+    );
     res.json({ success: true, data: session });
   } catch (error) {
     console.error("Error starting session:", error);
@@ -20,13 +23,30 @@ router.post("/start", authMiddleware, async (req: AuthRequest, res: Response) =>
   }
 });
 
+router.post("/:id/model", authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { selectedModel } = req.body;
+    if (!selectedModel) {
+      return res.status(400).json({ success: false, error: "selectedModel required" });
+    }
+
+    const session = await sessionService.updateSessionModel(sessionId, selectedModel);
+    res.json({ success: true, data: session });
+  } catch (error) {
+    console.error("Error updating session model:", error);
+    res.status(500).json({ success: false, error: "Failed to update model" });
+  }
+});
+
 router.post("/:id/execute", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { command } = req.body;
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { command, workspaceFiles } = req.body;
     if (!command) {
       return res.status(400).json({ success: false, error: "command required" });
     }
-    const result = await sessionService.executeCommand(req.params.id, command);
+    const result = await sessionService.executeCommand(sessionId, command, workspaceFiles);
     res.json({ success: true, data: result });
   } catch (error) {
     console.error("Error executing command:", error);
@@ -34,9 +54,53 @@ router.post("/:id/execute", authMiddleware, async (req: AuthRequest, res: Respon
   }
 });
 
+router.get("/:id/files", authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const files = await sessionService.getWorkspaceFiles(sessionId);
+    res.json({ success: true, data: files });
+  } catch (error) {
+    console.error("Error fetching workspace files:", error);
+    res.status(500).json({ success: false, error: "Failed to fetch workspace files" });
+  }
+});
+
+router.put("/:id/files", authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { files } = req.body as { files?: Array<{ path: string; content: string }> };
+    if (!files || !Array.isArray(files)) {
+      return res.status(400).json({ success: false, error: "files required" });
+    }
+
+    await sessionService.syncWorkspaceFiles(sessionId, files);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error syncing workspace files:", error);
+    res.status(500).json({ success: false, error: "Failed to sync workspace files" });
+  }
+});
+
+router.post("/:id/evaluate", authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { code, filename } = req.body;
+    if (!code) {
+      return res.status(400).json({ success: false, error: "code required" });
+    }
+
+    const result = await sessionService.evaluateSubmission(sessionId, code, filename);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error("Error evaluating submission:", error);
+    res.status(500).json({ success: false, error: "Evaluation failed" });
+  }
+});
+
 router.post("/:id/prompt", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { prompt, context } = req.body;
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { prompt, context, model } = req.body;
     if (!prompt) {
       return res.status(400).json({ success: false, error: "prompt required" });
     }
@@ -47,7 +111,7 @@ router.post("/:id/prompt", authMiddleware, async (req: AuthRequest, res: Respons
 
     let fullResponse = "";
 
-    for await (const chunk of llmService.streamResponse(prompt, context)) {
+    for await (const chunk of llmService.streamResponse(prompt, context, model)) {
       fullResponse += chunk;
       res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
     }
@@ -55,13 +119,7 @@ router.post("/:id/prompt", authMiddleware, async (req: AuthRequest, res: Respons
     res.write(`data: [DONE]\n\n`);
     res.end();
 
-    await prisma.promptLog.create({
-      data: {
-        sessionId: req.params.id,
-        prompt,
-        response: fullResponse,
-      },
-    });
+    await sessionService.recordPromptUsage(sessionId, prompt, fullResponse, model);
   } catch (error) {
     console.error("Error with LLM prompt:", error);
     if (!res.headersSent) {
@@ -75,9 +133,10 @@ router.post("/:id/prompt", authMiddleware, async (req: AuthRequest, res: Respons
 
 router.post("/:id/snapshot", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const { code, filename } = req.body;
     const snapshot = await sessionService.saveCodeSnapshot(
-      req.params.id,
+      sessionId,
       code,
       filename || "index.js"
     );
@@ -90,7 +149,8 @@ router.post("/:id/snapshot", authMiddleware, async (req: AuthRequest, res: Respo
 
 router.post("/:id/end", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const session = await sessionService.endSession(req.params.id);
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const session = await sessionService.endSession(sessionId);
     res.json({ success: true, data: session });
   } catch (error) {
     console.error("Error ending session:", error);
@@ -100,7 +160,8 @@ router.post("/:id/end", authMiddleware, async (req: AuthRequest, res: Response) 
 
 router.get("/:id", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const session = await sessionService.getSession(req.params.id);
+    const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const session = await sessionService.getSession(sessionId);
     if (!session) {
       return res.status(404).json({ success: false, error: "Session not found" });
     }

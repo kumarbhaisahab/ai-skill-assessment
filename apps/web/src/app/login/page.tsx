@@ -6,6 +6,44 @@ import { signInWithGoogle, signInWithEmail, signUpWithEmail } from "@/lib/fireba
 import { useAuth } from "@/lib/auth-context";
 import { useEffect } from "react";
 
+function formatAuthError(err: unknown) {
+  const message = err instanceof Error ? err.message : "Authentication failed";
+
+  if (message.includes("auth/configuration-not-found")) {
+    return "Firebase Authentication is not fully enabled for this project yet. In Firebase Console, enable Authentication and turn on the sign-in provider you want to use.";
+  }
+
+  if (message.includes("auth/operation-not-allowed")) {
+    return "This sign-in method is disabled in Firebase Console. Enable Email/Password or Google under Authentication > Sign-in method.";
+  }
+
+  if (message.includes("auth/popup-closed-by-user")) {
+    return "The Google sign-in popup was closed before completion.";
+  }
+
+  if (message.includes("auth/unauthorized-domain")) {
+    return "This domain is not authorized for Firebase Authentication. Add localhost under Authentication > Settings > Authorized domains.";
+  }
+
+  if (message.includes("auth/invalid-credential")) {
+    return "The email/password combination is invalid.";
+  }
+
+  if (message.includes("auth/user-not-found")) {
+    return "No account exists for that email address.";
+  }
+
+  if (message.includes("auth/wrong-password")) {
+    return "The password is incorrect.";
+  }
+
+  if (message.includes("auth/email-already-in-use")) {
+    return "That email is already registered. Try signing in instead.";
+  }
+
+  return message;
+}
+
 export default function LoginPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -31,7 +69,7 @@ export default function LoginPage() {
       }
       router.push("/dashboard");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -44,7 +82,7 @@ export default function LoginPage() {
       await signInWithGoogle();
       router.push("/dashboard");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed");
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -78,6 +116,16 @@ export default function LoginPage() {
               {error}
             </div>
           )}
+
+          <div className="bg-gray-800/70 border border-gray-700 rounded-lg px-4 py-3 mb-4 text-xs text-gray-400">
+            If sign-in is still blocked, check Firebase Console:
+            <br />
+            1. Authentication is enabled
+            <br />
+            2. Email/Password and Google providers are turned on
+            <br />
+            3. <code>localhost</code> is listed in Authorized domains
+          </div>
 
           <button
             onClick={handleGoogleAuth}

@@ -5,6 +5,7 @@ const prisma = new PrismaClient();
 const challenges = [
   {
     title: "Fix Broken Backend",
+    slug: "fix-broken-backend",
     description: `You've inherited a Node.js Express API that has several bugs preventing it from working correctly.
 
 **Your Task:**
@@ -49,9 +50,21 @@ app.listen(3000, () => {
 });
 `,
     language: "javascript",
+    difficulty: "easy",
+    category: "backend",
+    benchmarkConfig: {
+      entryFile: "server.js",
+      installCommand: "npm install --silent",
+      testCommand: "node benchmark.js",
+      timeLimitMs: 120000,
+      qualityWeight: 0.6,
+      speedWeight: 0.2,
+      efficiencyWeight: 0.2,
+    },
   },
   {
     title: "Add Feature to App",
+    slug: "add-feature-to-app",
     description: `You have a basic Express app with a user list. Your task is to add new functionality.
 
 **Your Task:**
@@ -99,9 +112,21 @@ app.listen(3000, () => {
 });
 `,
     language: "javascript",
+    difficulty: "medium",
+    category: "backend",
+    benchmarkConfig: {
+      entryFile: "app.js",
+      installCommand: "npm install --silent",
+      testCommand: "node benchmark.js",
+      timeLimitMs: 120000,
+      qualityWeight: 0.6,
+      speedWeight: 0.2,
+      efficiencyWeight: 0.2,
+    },
   },
   {
     title: "Data Processing Task",
+    slug: "data-processing-task",
     description: `You have a Python script that needs to process and analyze a dataset.
 
 **Your Task:**
@@ -159,25 +184,25 @@ def main():
     print(f"Electronics items: {len(electronics) if electronics else 0}")
 
     total = calculate_total_revenue(sales_data)
-    print(f"Total Revenue: ${total if total else 0:.2f}")
+    print(f"Total Revenue: \${total if total else 0:.2f}")
 
     summary = get_category_summary(sales_data)
     print(f"\\nCategory Summary:")
     if summary:
         for cat, rev in summary.items():
-            print(f"  {cat}: ${rev:.2f}")
+            print(f"  {cat}: \${rev:.2f}")
 
     top = get_top_products(sales_data)
     print(f"\\nTop 3 Products by Revenue:")
     if top:
         for p in top:
-            print(f"  {p['product']}: ${p['revenue']:.2f}")
+            print(f"  {p['product']}: \${p['revenue']:.2f}")
 
     monthly = get_monthly_breakdown(sales_data)
     print(f"\\nMonthly Breakdown:")
     if monthly:
         for month, rev in sorted(monthly.items()):
-            print(f"  {month}: ${rev:.2f}")
+            print(f"  {month}: \${rev:.2f}")
 
     # Write results to file
     results = {
@@ -194,6 +219,16 @@ if __name__ == "__main__":
     main()
 `,
     language: "python",
+    difficulty: "medium",
+    category: "data",
+    benchmarkConfig: {
+      entryFile: "process.py",
+      testCommand: "python benchmark.py",
+      timeLimitMs: 120000,
+      qualityWeight: 0.6,
+      speedWeight: 0.2,
+      efficiencyWeight: 0.2,
+    },
   },
 ];
 
@@ -202,7 +237,7 @@ async function main() {
 
   for (const challenge of challenges) {
     await prisma.challenge.upsert({
-      where: { title: challenge.title },
+      where: { slug: challenge.slug },
       update: challenge,
       create: challenge,
     });

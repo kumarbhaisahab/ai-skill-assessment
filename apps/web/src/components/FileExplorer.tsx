@@ -15,20 +15,23 @@ interface Props {
 function FileItem({
   node,
   depth,
+  currentPath,
   activeFile,
   onSelect,
 }: {
   node: FileNode;
   depth: number;
+  currentPath: string;
   activeFile: string;
   onSelect: (f: string) => void;
 }) {
-  const isActive = node.name === activeFile;
+  const path = currentPath ? `${currentPath}/${node.name}` : node.name;
+  const isActive = path === activeFile;
 
   return (
     <>
       <button
-        onClick={() => node.type === "file" && onSelect(node.name)}
+        onClick={() => node.type === "file" && onSelect(path)}
         className={`w-full text-left px-3 py-1.5 text-sm flex items-center gap-2 hover:bg-gray-800 transition ${
           isActive ? "bg-gray-800 text-white" : "text-gray-400"
         }`}
@@ -47,9 +50,10 @@ function FileItem({
       </button>
       {node.children?.map((child) => (
         <FileItem
-          key={child.name}
+          key={`${path}/${child.name}`}
           node={child}
           depth={depth + 1}
+          currentPath={path}
           activeFile={activeFile}
           onSelect={onSelect}
         />
@@ -65,7 +69,14 @@ export default function FileExplorer({ files, activeFile, onSelect }: Props) {
         Explorer
       </div>
       {files.map((f) => (
-        <FileItem key={f.name} node={f} depth={0} activeFile={activeFile} onSelect={onSelect} />
+        <FileItem
+          key={f.name}
+          node={f}
+          depth={0}
+          currentPath=""
+          activeFile={activeFile}
+          onSelect={onSelect}
+        />
       ))}
     </div>
   );

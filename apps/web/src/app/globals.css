@@ -3,14 +3,66 @@
 @tailwind utilities;
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  --background: #0f172a;
+  --background-soft: #162033;
+  --background-panel: rgba(15, 23, 42, 0.78);
+  --foreground: #e5edf7;
+  --muted: #94a3b8;
+  --border: rgba(148, 163, 184, 0.16);
+  --glow-a: rgba(14, 165, 233, 0.18);
+  --glow-b: rgba(99, 102, 241, 0.16);
+}
+
+html {
+  min-height: 100%;
+  background:
+    radial-gradient(circle at top left, var(--glow-a), transparent 30%),
+    radial-gradient(circle at top right, var(--glow-b), transparent 28%),
+    linear-gradient(180deg, #0b1220 0%, #111827 45%, #172033 100%);
+  background-attachment: fixed;
 }
 
 body {
-  background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  min-height: 100vh;
+  background: transparent;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.04), transparent 35%),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  z-index: -1;
+}
+
+.app-page {
+  width: 100%;
+  padding-inline: clamp(1rem, 2vw, 2rem);
+}
+
+.app-page-inner {
+  width: 100%;
+  max-width: 100%;
+}
+
+.app-panel {
+  background: var(--background-panel);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 20px 60px rgba(2, 6, 23, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(14px);
 }
 
 ::-webkit-scrollbar {
@@ -19,14 +71,14 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #1e1e1e;
+  background: rgba(15, 23, 42, 0.8);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3e3e3e;
+  background: rgba(100, 116, 139, 0.55);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: rgba(148, 163, 184, 0.7);
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
+import type { SubmissionInfo } from "@ai-assess/types";
 
 interface PromptLog {
   id: string;
@@ -45,6 +46,7 @@ interface SessionData {
   prompts: PromptLog[];
   snapshots: CodeSnapshot[];
   commands: CommandLog[];
+  submissions?: SubmissionInfo[];
 }
 
 type TimelineItem =
@@ -69,7 +71,7 @@ export default function ReplayPage() {
       api
         .getSession(params.sessionId as string)
         .then((res) => {
-          setSession(res.data as SessionData);
+          setSession(res.data as unknown as SessionData);
         })
         .catch(() => router.replace("/dashboard"))
         .finally(() => setLoading(false));
@@ -106,8 +108,8 @@ export default function ReplayPage() {
 
   return (
     <div className="min-h-screen">
-      <nav className="border-b border-gray-800 bg-gray-900/50 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <nav className="border-b border-white/10 bg-slate-950/45 backdrop-blur sticky top-0 z-10">
+        <div className="app-page app-page-inner py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button onClick={() => router.push("/dashboard")} className="text-gray-400 hover:text-white text-sm">
               &larr; Dashboard
@@ -118,9 +120,9 @@ export default function ReplayPage() {
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="app-page app-page-inner py-8">
         {/* Session summary */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-8">
+        <div className="app-panel rounded-xl p-6 mb-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             <div>
               <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Challenge</div>
@@ -186,11 +188,11 @@ export default function ReplayPage() {
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-semibold text-white mb-4">Detail View</h2>
             {!selectedItem ? (
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center text-gray-500">
+              <div className="app-panel rounded-xl p-8 text-center text-gray-500">
                 Select a timeline event to view details
               </div>
             ) : selectedItem.type === "prompt" ? (
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+              <div className="app-panel rounded-xl p-6 space-y-4">
                 <div>
                   <div className="text-xs text-purple-400 font-medium mb-2">USER PROMPT</div>
                   <pre className="bg-gray-800 rounded-lg p-4 text-sm text-gray-200 whitespace-pre-wrap">
@@ -205,7 +207,7 @@ export default function ReplayPage() {
                 </div>
               </div>
             ) : selectedItem.type === "command" ? (
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+              <div className="app-panel rounded-xl p-6 space-y-4">
                 <div>
                   <div className="text-xs text-green-400 font-medium mb-2">COMMAND</div>
                   <pre className="bg-gray-800 rounded-lg p-4 text-sm text-green-300 font-mono">
@@ -222,7 +224,7 @@ export default function ReplayPage() {
                 </div>
               </div>
             ) : (
-              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+              <div className="app-panel rounded-xl p-6">
                 <div className="text-xs text-blue-400 font-medium mb-2">
                   CODE SNAPSHOT — {selectedItem.data.filename}
                 </div>
